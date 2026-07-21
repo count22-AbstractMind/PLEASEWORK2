@@ -1,0 +1,51 @@
+name: Compilar WhisperDesktopNG
+
+on:
+  # Permite executar manualmente pela aba Actions
+  workflow_dispatch:
+  
+  # Executa automaticamente ao fazer push na branch main
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    # Ambiente Windows (necessário para Direct3D e MSVC)
+    runs-on: windows-latest
+
+    steps:
+      # 1. Baixa o código do repositório
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      # 2. Configura o Visual Studio e MSBuild
+      - name: Configurar MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      # 3. Compila o projeto CompressShaders (obrigatório primeiro)
+      - name: Compilar CompressShaders
+        run: |
+          msbuild Tools/CompressShaders/CompressShaders.vcxproj /p:Configuration=Release /p:Platform=x64 /m
+
+      # 4. Compila o projeto principal Whisper (gera a DLL nativa)
+      - name: Compilar Whisper
+        run: |
+          msbuild Whisper/Whisper.vcxproj /p:Configuration=Release /p:Platform=x64 /m
+
+      # 5. Compila a solução inteira (inclui os testes e o executável principal)
+      - name: Compilar solução completa
+        run: |
+          msbuild WhisperCpp.sln /p:Configuration=Release /p:Platform=x64 /m /verbosity:minimal
+
+      # 6. Faz o upload dos arquivos compilados
+      - name: Upload dos binários
+        uses: actions/upload-artifact@v4
+        with:
+          name: WhisperDesktopNG-x64-Release
+          path: |
+            x64/Release/
+            **/x64/Release/*.exe
+            **/x64/Release/*.dll
+            **/x64/Release/*.lib
